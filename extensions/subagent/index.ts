@@ -90,6 +90,15 @@ function getPiInvocation(args: string[]): { command: string; args: string[] } {
 
 type OnUpdateCallback = (partial: AgentToolResult<SubagentDetails>) => void;
 
+/** Streaming event of the child, without its cumulative message snapshot. */
+type JsonStreamEvent = Extract<JsonAgentSessionEvent, { type: "message_update" }>["assistantMessageEvent"];
+
+/** Minimum time between two live updates while the child streams text. */
+const LIVE_UPDATE_INTERVAL_MS = 1000;
+
+/** The widget shows the last line only, so keep the tail of the part only. */
+const LIVE_PREVIEW_MAX_CHARS = 4000;
+
 interface DispatchDefaults {
 	model?: string;
 	thinkingLevel?: ThinkingLevel;
@@ -191,11 +200,71 @@ async function runSingleAgent(
 		cwd: effectiveCwd,
 	};
 
+	// The child sends text and thinking deltas without the cumulative message,
+	// so the preview is assembled here. liveText holds the part that streams now.
+	let liveText = "";
+	let liveKind: "text" | "thinking" | undefined;
+	let liveTimer: ReturnType<typeof setTimeout> | undefined;
+	let liveDirty = false;
+
+	const clearLiveTimer = () => {
+		if (liveTimer) {
+			clearTimeout(liveTimer);
+			liveTimer = undefined;
+		}
+	};
+
+	const resetLivePreview = () => {
+		clearLiveTimer();
+		liveText = "";
+		liveKind = undefined;
+		liveDirty = false;
+	};
+
 	const emitUpdate = () => {
+		currentResult.liveText = liveText.trim() ? liveText : undefined;
+		const preview = liveText.trim() || getFinalOutput(currentResult.messages) || "(running...)";
 		onUpdate?.({
-			content: [{ type: "text", text: getFinalOutput(currentResult.messages) || "(running...)" }],
+			content: [{ type: "text", text: preview }],
 			details: makeDetails([currentResult]),
 		});
+	};
+
+	// One update per interval at most. The timer starts at the first delta and
+	// fires at the end of the interval, so the newest text is in the update.
+	const scheduleLiveUpdate = () => {
+		liveDirty = true;
+		if (liveTimer) return;
+		liveTimer = setTimeout(() => {
+			liveTimer = undefined;
+			if (!liveDirty) return;
+			liveDirty = false;
+			emitUpdate();
+		}, LIVE_UPDATE_INTERVAL_MS);
+		liveTimer.unref?.();
+	};
+
+	const applyStreamDelta = (event: JsonStreamEvent) => {
+		switch (event.type) {
+			case "text_start":
+				liveKind = "text";
+				liveText = "";
+				return;
+			case "thinking_start":
+				liveKind = "thinking";
+				liveText = "";
+				return;
+			case "text_delta":
+				if (liveKind !== "text") return;
+				liveText = (liveText + event.delta).slice(-LIVE_PREVIEW_MAX_CHARS);
+				scheduleLiveUpdate();
+				return;
+			case "thinking_delta":
+				if (liveKind !== "thinking") return;
+				liveText = (liveText + event.delta).slice(-LIVE_PREVIEW_MAX_CHARS);
+				scheduleLiveUpdate();
+				return;
+		}
 	};
 
 	try {
@@ -231,7 +300,14 @@ async function runSingleAgent(
 				} catch {
 					return;
 				}
+				if (event.type === "message_update") {
+					applyStreamDelta(event.assistantMessageEvent);
+					return;
+				}
 				if (event.type !== "message_end") return;
+				// The completed message is authoritative now. Drop the streamed
+				// preview, so this update reports the message and not a tail of it.
+				resetLivePreview();
 				const eventMessage = event.message;
 				if (
 					eventMessage.role !== "user" &&
@@ -262,6 +338,7 @@ async function runSingleAgent(
 				if (settled) return;
 				settled = true;
 				closed = true;
+				clearLiveTimer();
 				if (killTimer) clearTimeout(killTimer);
 				if (signal) signal.removeEventListener("abort", abortProcess);
 				resolve(result);
@@ -316,6 +393,7 @@ async function runSingleAgent(
 			}
 		});
 
+		resetLivePreview();
 		currentResult.exitCode = outcome.code;
 		currentResult.terminationSignal = outcome.signal ?? undefined;
 

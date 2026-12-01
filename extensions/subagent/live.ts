@@ -38,16 +38,24 @@ interface LiveRow {
 	tail: string;
 }
 
-/** Last activity of a run: the last tool call, or the last text line. */
+/** Cut a line to the activity budget. */
+function shorten(line: string): string {
+	return line.length > ACTIVITY_PREVIEW_LENGTH ? `${line.slice(0, ACTIVITY_PREVIEW_LENGTH)}...` : line;
+}
+
+/** Last activity of a run: the streamed text, the last tool call, or the last text line. */
 function lastActivity(result: SingleResult, themeFg: ThemeFg): string {
+	const live = result.liveText?.trim();
+	if (live) {
+		// The newest text is at the end of the streamed part.
+		const lastLine = live.split("\n").filter((line) => line.trim()).pop() ?? live;
+		return themeFg("toolOutput", shorten(lastLine));
+	}
 	const items = getDisplayItems(result.messages);
 	const last = items[items.length - 1];
 	if (!last) return themeFg("muted", "(starting)");
 	if (last.type === "toolCall") return formatToolCall(last.name, last.args, themeFg);
-	const firstLine = last.text.split("\n")[0] ?? "";
-	const preview =
-		firstLine.length > ACTIVITY_PREVIEW_LENGTH ? `${firstLine.slice(0, ACTIVITY_PREVIEW_LENGTH)}...` : firstLine;
-	return themeFg("toolOutput", preview);
+	return themeFg("toolOutput", shorten(last.text.split("\n")[0] ?? ""));
 }
 
 /** Build the parts of one widget line. */

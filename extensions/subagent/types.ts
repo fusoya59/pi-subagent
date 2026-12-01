@@ -30,6 +30,8 @@ export interface SingleResult {
 	thinking?: ThinkingLevel;
 	stopReason?: string;
 	errorMessage?: string;
+	/** Text of the part that streams now. Set only while the message is in flight. */
+	liveText?: string;
 	terminationSignal?: NodeJS.Signals;
 	step?: number;
 	cwd?: string;

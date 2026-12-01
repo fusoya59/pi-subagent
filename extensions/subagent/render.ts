@@ -158,10 +158,13 @@ export function formatToolCall(toolName: string, args: Record<string, unknown>, 
 export function getFinalOutput(messages: Message[]): string {
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const msg = messages[i];
-		if (msg.role === "assistant") {
-			for (const part of msg.content) {
-				if (part.type === "text") return part.text;
-			}
+		if (msg.role !== "assistant") continue;
+		// Scan the content backwards: a provider can put many text parts in one
+		// message, and only the last part is the answer. Earlier parts are
+		// preambles such as "Running call 1 of 7".
+		for (let j = msg.content.length - 1; j >= 0; j--) {
+			const part = msg.content[j];
+			if (part.type === "text" && part.text.trim()) return part.text;
 		}
 	}
 	return "";

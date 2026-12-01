@@ -98,6 +98,13 @@ While a subagent runs, a widget above the editor shows one line per run:
 ⏳ code-reviewer · gemini-4-hydrogen · hi — read src/app.ts  · 3t $0.0142
 ```
 
+The activity part follows the streamed text of the run: the text, the thinking, or
+the tool activity that the child reports now. A run refreshes the widget at most
+once per second, and the activity line changes as soon as a message completes.
+
+The tool result is the last text block of the last assistant message. A provider
+can put many text blocks in one message, and only the last block is the answer.
+
 ## Model and Thinking Precedence
 
 Both `model` and `thinking` resolve in this order (highest to lowest):
