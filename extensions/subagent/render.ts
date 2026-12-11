@@ -16,7 +16,7 @@ import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { Message } from "@earendil-works/pi-ai";
 import type { ChildStatus, SingleResult, UsageStats } from "./types.ts";
 
-export const COLLAPSED_ITEM_COUNT = 10;
+export const COLLAPSED_ITEM_COUNT = 3;
 const TRUNCATION_NOTICE_RESERVE = 256;
 
 export type ThemeFg = (color: any, text: string) => string;
