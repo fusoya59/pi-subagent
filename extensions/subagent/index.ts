@@ -719,8 +719,8 @@ export default function (pi: ExtensionAPI) {
 				if (expanded) {
 					const container = new Container();
 					let header = `${icon} ${theme.fg("toolTitle", theme.bold(r.agent))}${theme.fg("muted", ` (${r.agentSource})`)}`;
-					if (isRunning) header += ` ${theme.fg("warning", "[${r.status}]")}`;
-					else if (isError) header += ` ${theme.fg("error", "[${r.stopReason ?? r.status}]")}`;
+					if (isRunning) header += ` ${theme.fg("warning", `[${r.status}]`)}`;
+					else if (isError) header += ` ${theme.fg("error", `[${r.stopReason ?? r.status}]`)}`;
 					container.addChild(new Text(header, 0, 0));
 					if (isError && r.errorMessage)
 						container.addChild(new Text(theme.fg("error", `Error: ${r.errorMessage}`), 0, 0));
@@ -759,8 +759,8 @@ export default function (pi: ExtensionAPI) {
 				}
 
 				let text = `${icon} ${theme.fg("toolTitle", theme.bold(r.agent))}${theme.fg("muted", ` (${r.agentSource})`)}`;
-				if (isRunning) text += ` ${theme.fg("warning", "[${r.status}]")}`;
-				else if (isError) text += ` ${theme.fg("error", "[${r.stopReason ?? r.status}]")}`;
+				if (isRunning) text += ` ${theme.fg("warning", `[${r.status}]`)}`;
+				else if (isError) text += ` ${theme.fg("error", `[${r.stopReason ?? r.status}]`)}`;
 				if (isError && r.errorMessage) text += `\n${theme.fg("error", `Error: ${r.errorMessage}`)}`;
 				else if (displayItems.length === 0) text += `\n${theme.fg("muted", "(no output)")}`;
 				else {
