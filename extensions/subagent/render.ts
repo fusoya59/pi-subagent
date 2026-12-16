@@ -25,6 +25,17 @@ export interface ThemeLike {
 	bold: (text: string) => string;
 }
 
+/**
+ * Replace line breaks and tabs with spaces, and drop other control codes.
+ * Keep the escape code, which starts a theme color.
+ */
+export function singleLine(text: string): string {
+	return text
+		.replace(/\t/g, "   ")
+		.replace(/[\r\n]+/g, " ")
+		.replace(/[\u0000-\u001a\u001c-\u001f\u007f]/g, "");
+}
+
 /** Shorten a home-anchored path for display. */
 export function shortenPath(p: string): string {
 	const home = os.homedir();
@@ -102,7 +113,7 @@ export function formatUsageStats(usage: UsageStats, model?: string, thinking?: T
 export function formatToolCall(toolName: string, args: Record<string, unknown>, themeFg: ThemeFg): string {
 	switch (toolName) {
 		case "bash": {
-			const command = (args.command as string) || "...";
+			const command = singleLine((args.command as string) || "...");
 			const preview = command.length > 60 ? `${command.slice(0, 60)}...` : command;
 			return themeFg("muted", "$ ") + themeFg("toolOutput", preview);
 		}

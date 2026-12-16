@@ -14,7 +14,14 @@
 
 import type { ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { type Component, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import { formatModelThinking, formatToolCall, getDisplayItems, type ThemeFg, type ThemeLike } from "./render.ts";
+import {
+	formatModelThinking,
+	formatToolCall,
+	getDisplayItems,
+	singleLine,
+	type ThemeFg,
+	type ThemeLike,
+} from "./render.ts";
 import type { SingleResult } from "./types.ts";
 
 const LIVE_WIDGET_NAME = "subagent";
@@ -71,18 +78,21 @@ function buildRow(result: SingleResult, theme: ThemeLike, themeFg: ThemeFg): Liv
 		` ${themeFg("muted", "—")} `;
 	return {
 		head,
-		// A tab counts as one column in the width math, but eight on the
-		// terminal. Replace the tabs to keep the line math correct.
-		activity: lastActivity(result, themeFg).replace(/\t/g, "   "),
+		activity: lastActivity(result, themeFg),
 		tail: usage.length > 0 ? themeFg("dim", `  · ${usage.join(" ")}`) : "",
 	};
 }
 
 /** One line, with the activity shortened to fit the available width. */
 function renderRow(row: LiveRow, available: number): string {
-	const budget = available - visibleWidth(row.head) - visibleWidth(row.tail);
-	if (budget <= 0) return truncateToWidth(row.head + row.activity + row.tail, available, ELLIPSIS);
-	return row.head + truncateToWidth(row.activity, budget, ELLIPSIS) + row.tail;
+	// A run must use one terminal line. Clean every part before the width
+	// math, so a line break in a preview cannot add a line after truncation.
+	const head = singleLine(row.head);
+	const activity = singleLine(row.activity);
+	const tail = singleLine(row.tail);
+	const budget = available - visibleWidth(head) - visibleWidth(tail);
+	if (budget <= 0) return truncateToWidth(head + activity + tail, available, ELLIPSIS);
+	return head + truncateToWidth(activity, budget, ELLIPSIS) + tail;
 }
 
 /** Widget component: one line per run, padded to the width, then one blank line. */
